@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+history.json
+exports/
+.env
+*.log
+.DS_Store

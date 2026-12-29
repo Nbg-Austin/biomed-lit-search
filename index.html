@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生物医药文献检索</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #f2f5f9; color: #1c2b3a; }
+  header { background: linear-gradient(135deg, #0d5c63, #148a7a); color: #fff; padding: 28px 20px; text-align: center; }
+  header h1 { font-size: 26px; letter-spacing: 2px; }
+  header p { margin-top: 6px; font-size: 13px; opacity: .85; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+  .panel { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-bottom: 16px; }
+  .search-row { display: flex; gap: 10px; }
+  #q { flex: 1; font-size: 16px; padding: 12px 14px; border: 2px solid #cfdde8; border-radius: 8px; outline: none; }
+  #q:focus { border-color: #148a7a; }
+  button { cursor: pointer; border: none; border-radius: 8px; font-size: 15px; padding: 12px 22px; }
+  #go { background: #0d5c63; color: #fff; font-weight: bold; }
+  #go:disabled { background: #9db8ba; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; font-size: 14px; align-items: center; }
+  .filters label { color: #466; }
+  .filters input[type=text], .filters input[type=number], .filters select {
+    padding: 6px 8px; border: 1px solid #cfdde8; border-radius: 6px; font-size: 14px; }
+  .filters input[type=number] { width: 76px; }
+  .src { display: inline-flex; align-items: center; gap: 4px; background: #eef6f5; padding: 5px 10px; border-radius: 20px; }
+  .hint { margin-top: 10px; font-size: 13px; color: #8a6d1a; background: #fdf6e0; border-radius: 8px; padding: 8px 12px; display: none; }
+  .quick { margin-top: 12px; font-size: 13px; color: #678; }
+  .quick a { color: #0d5c63; cursor: pointer; margin-right: 12px; text-decoration: underline; }
+  #status { font-size: 14px; color: #466; margin: 4px 2px 12px; }
+  .err { color: #b03a2e; }
+  .exports { display: none; gap: 10px; margin-bottom: 14px; }
+  .exports button { background: #fff; border: 1px solid #0d5c63; color: #0d5c63; padding: 8px 16px; font-size: 14px; }
+  .exports button:hover { background: #0d5c63; color: #fff; }
+  .paper { background: #fff; border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+  .paper h3 { font-size: 16px; line-height: 1.5; }
+  .paper h3 a { color: #0d4d63; text-decoration: none; }
+  .paper h3 a:hover { text-decoration: underline; }
+  .meta { font-size: 13px; color: #5a7184; margin: 6px 0; line-height: 1.7; }
+  .tag { display: inline-block; background: #e3f0ee; color: #0d5c63; border-radius: 4px; padding: 1px 7px; margin-right: 6px; font-size: 12px; }
+  .abs { font-size: 13.5px; line-height: 1.75; color: #33475b; margin-top: 8px; display: none; }
+  .abs.none { color: #999; font-style: italic; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .links a, .links button { font-size: 13px; padding: 6px 14px; border-radius: 20px; text-decoration: none;
+    border: 1px solid #0d5c63; color: #0d5c63; background: #fff; cursor: pointer; }
+  .links a:hover, .links button:hover { background: #0d5c63; color: #fff; }
+  .links a.free { background: #1e8e4f; border-color: #1e8e4f; color: #fff; font-weight: bold; }
+  .links a.free:hover { background: #166b3b; }
+  .hist-item { font-size: 13.5px; padding: 7px 0; border-bottom: 1px dashed #e2eaf0; cursor: pointer; color: #0d4d63; }
+  .hist-item:hover { text-decoration: underline; }
+  .hist-item span { color: #8aa; float: right; }
+  h2.sec { font-size: 15px; color: #466; margin-bottom: 8px; }
+  .loading { text-align: center; padding: 30px; color: #678; }
+  .search-wrap { position: relative; flex: 1; }
+  .search-wrap #q { width: 100%; }
+  #suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: #fff;
+    border: 1px solid #cfdde8; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12);
+    z-index: 20; display: none; overflow: hidden; }
+  #suggest div { padding: 10px 14px; font-size: 14px; cursor: pointer; color: #0d4d63; }
+  #suggest div:hover { background: #eef6f5; }
+  .hot { margin-top: 12px; font-size: 13px; color: #678; line-height: 2; }
+  .hot a { display: inline-block; background: #eef6f5; color: #0d5c63; border-radius: 20px;
+    padding: 2px 12px; margin: 0 6px 6px 0; cursor: pointer; text-decoration: none; }
+  .hot a:hover { background: #0d5c63; color: #fff; }
+  .badge { display: inline-block; border-radius: 4px; padding: 1px 7px; margin-right: 6px;
+    font-size: 12px; color: #fff; }
+  .trans { font-size: 13.5px; line-height: 1.75; color: #14532d; background: #f0f9f2;
+    border-left: 3px solid #1e8e4f; padding: 8px 12px; margin-top: 8px; border-radius: 0 8px 8px 0; }
+  .related { margin-top: 6px; }
+  .related a { display: inline-block; background: #fff; border: 1px solid #0d5c63; color: #0d5c63;
+    border-radius: 20px; padding: 5px 14px; margin: 0 8px 8px 0; cursor: pointer; font-size: 13.5px; }
+  .related a:hover { background: #0d5c63; color: #fff; }
+  .fav-item { font-size: 13.5px; padding: 7px 0; border-bottom: 1px dashed #e2eaf0; color: #0d4d63; }
+  .fav-item button { float: right; padding: 2px 10px; font-size: 12px; background: #fff;
+    border: 1px solid #b03a2e; color: #b03a2e; border-radius: 12px; }
+</style>
+</head>
+<body>
+<div id="file-warn" style="display:none;background:#b03a2e;color:#fff;padding:16px 20px;text-align:center;font-size:17px;font-weight:bold;line-height:1.7">
+⚠️ 不要直接打开本文件！请关闭此页，双击文件夹里的「启动.bat」，浏览器会自动打开检索页面。
+</div>
+<script>if(location.protocol==="file:"){document.getElementById("file-warn").style.display="block";}</script>
+
+<header>
+  <h1>🧬 生物医药文献检索</h1>
+  <p>五源合并去重：PubMed · Europe PMC · Crossref · OpenAlex · bioRxiv/medRxiv ｜ 免费免key ｜ 中英文都能搜</p>
+</header>
+<main>
+  <div class="panel">
+    <div class="search-row">
+      <div class="search-wrap">
+        <input id="q" placeholder="输入关键词，中英文都行，如 肿瘤免疫治疗 / CRISPR delivery / mRNA vaccine" autocomplete="off">
+        <div id="suggest"></div>
+      </div>
+      <button id="go" onclick="search()">检索</button>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="filters">
+      <label>数据源：</label>
+      <span class="src"><input type="checkbox" id="s-pubmed" checked> PubMed</span>
+      <span class="src"><input type="checkbox" id="s-europepmc" checked> Europe PMC</span>
+      <span class="src"><input type="checkbox" id="s-crossref" checked> Crossref</span>
+      <span class="src"><input type="checkbox" id="s-openalex" checked> OpenAlex</span>
+      <span class="src"><input type="checkbox" id="s-preprints" checked> bioRxiv/medRxiv预印本</span>
+      <label>年份 <input type="number" id="yf" placeholder="2020"> – <input type="number" id="yt" placeholder="2026"></label>
+      <label>期刊 <input type="text" id="journal" placeholder="如 Nature" style="width:110px"></label>
+      <label>类型
+        <select id="ptype">
+          <option value="">全部</option>
+          <option>Review</option>
+          <option>Clinical Trial</option>
+          <option>Meta-Analysis</option>
+          <option>Randomized Controlled Trial</option>
+          <option>Case Reports</option>
+        </select>
+      </label>
+      <label>每源条数 <input type="number" id="max" value="20" min="1" max="100"></label>
+      <label>排序
+        <select id="sort" onchange="renderPapers()">
+          <option value="relevance">相关性</option>
+          <option value="year-desc">年份新→旧</option>
+          <option value="year-asc">年份旧→新</option>
+          <option value="citations">被引多→少</option>
+        </select>
+      </label>
+      <span class="src"><input type="checkbox" id="oa-only" onchange="renderPapers()"> 只看开放获取</span>
+    </div>
+    <div class="hot" id="hot">热门主题：</div>
+  </div>
+
+  <div id="status"></div>
+  <div class="exports" id="exports">
+    <button onclick="exp('bibtex')">导出 BibTeX</button>
+    <button onclick="exp('csv')">导出 CSV</button>
+    <button onclick="exp('markdown')">导出 Markdown</button>
+  </div>
+  <div id="results"></div>
+  <div class="panel related" id="relatedPanel" style="display:none">
+    <h2 class="sec">猜你想搜 · 相关检索（点击即搜）</h2>
+    <div id="related"></div>
+  </div>
+  <div class="panel" id="favPanel" style="display:none">
+    <h2 class="sec">⭐ 我的收藏（保存在本机浏览器）</h2>
+    <div id="favorites"></div>
+    <div style="margin-top:10px;display:flex;gap:10px">
+      <button onclick="exportFavs('markdown')" style="background:#fff;border:1px solid #0d5c63;color:#0d5c63;padding:8px 16px;font-size:14px">导出收藏 Markdown</button>
+      <button onclick="exportFavs('bibtex')" style="background:#fff;border:1px solid #0d5c63;color:#0d5c63;padding:8px 16px;font-size:14px">导出收藏 BibTeX</button>
+    </div>
+  </div>
+
+  <div class="panel" id="histPanel" style="display:none">
+    <h2 class="sec">检索历史（仅保存在本机浏览器，点击重查）<button onclick="clearHistory()" style="float:right;background:#fff;border:1px solid #0d5c63;color:#0d5c63;padding:4px 12px;font-size:13px">清空</button></h2>
+    <div id="history"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function esc(s){ return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function quick(q){ $('q').value = q; search(); }
+function toggleAbs(btn){
+  const abs = btn.closest('.paper').querySelector('.abs');
+  const open = abs.style.display === 'block';
+  abs.style.display = open ? 'none' : 'block';
+  btn.textContent = open ? '摘要展开' : '摘要收起';
+}
+function exp(fmt){ window.location = '/api/export?fmt=' + fmt + '&token=' + encodeURIComponent(EXPORT_TOKEN); }
+const SRC_COLORS = {'PubMed':'#20558a','Europe PMC':'#0d7a5f','Crossref':'#7a4a0d',
+  'OpenAlex':'#8e3a5b','bioRxiv/medRxiv':'#b03a2e'};
+let PAPERS = [], LAST_QUERY = '', EXPORT_TOKEN = '';
+function badges(source){
+  return (source||'').split(' + ').map(x =>
+    `<span class="badge" style="background:${SRC_COLORS[x]||'#466'}">${esc(x)}</span>`).join('');
+}
+async function translatePaper(btn, idx){
+  const paper = PAPERS[idx];
+  const box = btn.closest('.paper').querySelector('.trans-box');
+  if(box.innerHTML){ box.innerHTML=''; btn.textContent='🌐 翻译标题+摘要'; return; }
+  btn.disabled = true; btn.textContent = '翻译中...';
+  try{
+    const text = paper.title + (paper.abstract && paper.abstract !== '无摘要' ? ' ' + paper.abstract : '');
+    const r = await fetch('/api/translate', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text})});
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+    box.innerHTML = '<div class="trans">译文：' + esc(d.translated) + '</div>';
+    btn.textContent = '收起译文';
+  }catch(e){
+    box.innerHTML = '<div class="trans" style="color:#b03a2e;background:#fdf0ee;border-color:#b03a2e">'
+      + esc(e.message || '翻译失败，请稍后再试') + '</div>';
+    btn.textContent = '🌐 翻译标题+摘要';
+  }finally{ btn.disabled = false; }
+}
+async function copyCitation(btn, idx){
+  try{
+    await navigator.clipboard.writeText(PAPERS[idx].gbt7714 || '');
+    btn.textContent = '已复制 ✓';
+  }catch(e){ btn.textContent = '复制失败'; }
+  setTimeout(() => btn.textContent = '📋 复制引用(GB/T 7714)', 2000);
+}
+function loadFavs(){ try{ return JSON.parse(localStorage.getItem('biomed-favs') || '[]'); }catch(e){ return []; } }
+function favKey(p){ return p.doi || p.pmid || p.title; }
+function toggleFav(btn, idx){
+  const paper = PAPERS[idx];
+  let favs = loadFavs();
+  if(favs.some(f => favKey(f) === favKey(paper))){
+    favs = favs.filter(f => favKey(f) !== favKey(paper));
+    btn.textContent = '⭐ 收藏';
+  }else{
+    favs.unshift(paper);
+    btn.textContent = '⭐ 已收藏';
+  }
+  localStorage.setItem('biomed-favs', JSON.stringify(favs));
+  renderFavs();
+}
+function removeFav(key){
+  localStorage.setItem('biomed-favs', JSON.stringify(loadFavs().filter(f => favKey(f) !== key)));
+  renderFavs(); renderPapers();
+}
+function renderFavs(){
+  const favs = loadFavs();
+  $('favPanel').style.display = favs.length ? 'block' : 'none';
+  $('favorites').innerHTML = favs.map(f =>
+    `<div class="fav-item">${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.title)}</a>` : esc(f.title)}
+     <span style="color:#8aa">（${esc(f.year||'')} ${esc(f.journal||'')}）</span>
+     <button onclick="removeFav(this.dataset.k)" data-k="${esc(favKey(f))}">移除</button></div>`).join('');
+}
+function exportFavs(fmt){
+  const favs = loadFavs();
+  if(!favs.length) return;
+  let content;
+  if(fmt === 'bibtex'){
+    content = favs.map((f,i) => `@article{fav${i+1},\n  title = {${f.title}},\n  author = {${(f.authors||[]).join(' and ')}},\n  journal = {${f.journal||''}},\n  year = {${f.year||''}},\n  doi = {${f.doi||''}}\n}`).join('\n\n');
+  }else{
+    content = '# 我的收藏\n\n' + favs.map((f,i) =>
+      `## ${i+1}. ${f.title}\n\n- 作者：${(f.authors||[]).join('; ')}\n- ${f.year||''}｜${f.journal||''}｜DOI: ${f.doi||'无'}\n- 引用：${f.gbt7714||''}\n\n${f.abstract||'无摘要'}\n`).join('\n');
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type:'text/plain;charset=utf-8'}));
+  a.download = '收藏文献.' + (fmt === 'bibtex' ? 'bib' : 'md');
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function renderPapers(){
+  let list = PAPERS.map((p,i) => ({p, i}));
+  if($('oa-only').checked) list = list.filter(x => x.p.is_open_access);
+  const sort = $('sort').value;
+  if(sort === 'year-desc') list.sort((a,b) => (+b.p.year||0) - (+a.p.year||0));
+  if(sort === 'year-asc') list.sort((a,b) => (+a.p.year||9999) - (+b.p.year||9999));
+  if(sort === 'citations') list.sort((a,b) => (b.p.citations||0) - (a.p.citations||0));
+  const favKeys = new Set(loadFavs().map(favKey));
+  $('results').innerHTML = list.map(({p,i}, n) => `
+      <div class="paper">
+        <h3>${n+1}. ${p.url ? `<a href="${esc(p.url)}" target="_blank">${esc(p.title)}</a>` : esc(p.title)}</h3>
+        <div class="meta">
+          作者：${esc(p.authors.join('; ') || '未知')}<br>
+          ${esc(p.year || '年份未知')} ｜ ${esc(p.journal || '期刊未知')}
+          ｜ PMID: ${esc(p.pmid || '无')} ｜ DOI: ${esc(p.doi || '无')}
+          ${p.citations ? '｜ 被引 ' + p.citations : ''}<br>
+          ${badges(p.source)}
+          ${(p.pub_types||[]).map(t => `<span class="tag">${esc(t)}</span>`).join('')}
+          ${p.is_preprint ? '<span class="tag" style="background:#fdecea;color:#b03a2e">预印本·未同行评审</span>' : ''}
+          ${p.is_open_access ? '<span class="tag" style="background:#d9f2e3;color:#166b3b">开放获取</span>' : ''}
+        </div>
+        <div class="links">
+          <button onclick="toggleAbs(this)">摘要展开</button>
+          <button onclick="translatePaper(this, ${i})">🌐 翻译标题+摘要</button>
+          <button onclick="copyCitation(this, ${i})">📋 复制引用(GB/T 7714)</button>
+          <button onclick="toggleFav(this, ${i})">${favKeys.has(favKey(p)) ? '⭐ 已收藏' : '⭐ 收藏'}</button>
+          ${p.fulltext_url ? `<a class="free" href="${esc(p.fulltext_url)}" target="_blank" rel="noopener">🟢 免费全文</a>` : ''}
+          ${p.pubmed_url ? `<a href="${esc(p.pubmed_url)}" target="_blank" rel="noopener">PubMed</a>` : ''}
+          ${p.doi_url ? `<a href="${esc(p.doi_url)}" target="_blank" rel="noopener">DOI原文</a>` : ''}
+          ${p.europepmc_url ? `<a href="${esc(p.europepmc_url)}" target="_blank" rel="noopener">Europe PMC</a>` : ''}
+        </div>
+        <div class="abs ${p.abstract === '无摘要' ? 'none' : ''}">${esc(p.abstract)}</div>
+        <div class="trans-box"></div>
+      </div>`).join('') || '<div class="loading">没有符合条件的结果，换个关键词或放宽筛选试试。</div>';
+}
+
+
+async function search(){
+  const query = $('q').value.trim();
+  if(!query){ $('status').textContent = '请先输入关键词'; return; }
+  const sources = ['pubmed','europepmc','crossref','openalex','preprints'].filter(s => $('s-'+s).checked);
+  if(!sources.length){ $('status').textContent = '至少勾选一个数据源'; return; }
+  $('go').disabled = true;
+  $('status').textContent = '检索中（五源并行请求，约需数秒）...';
+  $('results').innerHTML = '<div class="loading">⏳ 正在向五个数据源查询...</div>';
+  $('relatedPanel').style.display = 'none';
+  hideSuggest();
+  $('exports').style.display = 'none';
+  const payload = JSON.stringify({query, sources, max: +$('max').value || 20,
+        year_from: $('yf').value, year_to: $('yt').value,
+        journal: $('journal').value, pub_type: $('ptype').value});
+  async function doFetch(){
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 90000);
+    try{
+      const r = await fetch('/api/search', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: payload, signal: ctl.signal});
+      const text = await r.text();
+      try{ return JSON.parse(text); }
+      catch(e){ return {error: '服务器返回异常（HTTP ' + r.status + '），请重试'}; }
+    } finally { clearTimeout(timer); }
+  }
+  try{
+    let d;
+    try{ d = await doFetch(); }
+    catch(e1){
+      $('status').textContent = '网络波动，自动重试中...';
+      await new Promise(res => setTimeout(res, 1500));
+      d = await doFetch();
+    }
+    if(d.error){ $('status').innerHTML = '<span class="err">' + esc(d.error) + '</span>'; $('results').innerHTML=''; return; }
+    if(d.hints && d.hints.length || d.en_query){
+      $('hint').style.display = 'block';
+      let hintHtml = '';
+      if(d.hints && d.hints.length)
+        hintHtml += '中文词对照：' + d.hints.map(h => esc(h[0]) + ' → ' + esc(h[1])).join('；');
+      if(d.en_query)
+        hintHtml += (hintHtml ? '<br>' : '') + '英文检索词建议：<b>' + esc(d.en_query) + '</b> '
+          + '<a style="color:#0d5c63;cursor:pointer;text-decoration:underline" onclick="quick(this.dataset.q)" data-q="'
+          + esc(d.en_query) + '">一键用英文搜</a>';
+      $('hint').innerHTML = hintHtml;
+    } else $('hint').style.display = 'none';
+    let st = '共 ' + d.count + ' 条（已按 PMID/DOI 去重）';
+    const counts = Object.entries(d.counts || {});
+    if(counts.length) st += '　各源：' + counts.map(c => esc(c[0]) + ' ' + c[1]).join(' · ');
+    const errs = Object.entries(d.errors || {});
+    if(errs.length) st += '　<span class="err">失败源：' + errs.map(e => esc(e[0])).join('、') + '（限流或暂不可用，其余源正常）</span>';
+    $('status').innerHTML = st;
+    PAPERS = d.papers; LAST_QUERY = query; EXPORT_TOKEN = d.export_token || '';
+    saveHistory(query, d.count);
+    renderPapers();
+    if(d.related && d.related.length){
+      $('relatedPanel').style.display = 'block';
+      $('related').innerHTML = d.related.map(r =>
+        `<a onclick="quick(this.dataset.q)" data-q="${esc(r)}">${esc(r)}</a>`).join('');
+    }
+    if(d.count) $('exports').style.display = 'flex';
+    loadHistory();
+  }catch(e){
+    const msg = e.name === 'AbortError' ? '检索超时（90秒），请减少每源条数或稍后重试'
+      : '网络连接失败，请检查网络后重试';
+    $('status').innerHTML = '<span class="err">' + msg + '</span>';
+    $('results').innerHTML = '';
+  }finally{ $('go').disabled = false; }
+}
+
+// 检索历史只存本机浏览器 localStorage，每位访客只看自己的，服务器不存
+function loadLocalHistory(){ try{ return JSON.parse(localStorage.getItem('biomed-history') || '[]'); }catch(e){ return []; } }
+function saveHistory(query, count){
+  const h = loadLocalHistory().filter(x => x.query !== query);
+  const now = new Date(), pad = n => String(n).padStart(2,'0');
+  h.unshift({query, count, time: now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes())});
+  try{ localStorage.setItem('biomed-history', JSON.stringify(h.slice(0,50))); }catch(e){}
+}
+function clearHistory(){ try{ localStorage.removeItem('biomed-history'); }catch(e){} loadHistory(); }
+function loadHistory(){
+  const h = loadLocalHistory();
+  $('histPanel').style.display = h.length ? 'block' : 'none';
+  $('history').innerHTML = h.slice(0,10).map(x =>
+    `<div class="hist-item" onclick="quick(this.dataset.q)" data-q="${esc(x.query)}">${esc(x.query)}（${x.count}条）<span>${esc(x.time)}</span></div>`).join('');
+}
+let suggestTimer = null;
+function hideSuggest(){ $('suggest').style.display = 'none'; }
+async function showSuggest(){
+  const q = $('q').value.trim();
+  try{
+    const d = await (await fetch('/api/suggest?q=' + encodeURIComponent(q))).json();
+    const mine = q ? loadLocalHistory().map(x => x.query).filter(x => x.toLowerCase().includes(q.toLowerCase())) : [];
+    const items = [...new Set([...mine, ...(d.suggestions || [])])].slice(0,8);
+    if(!items.length){ hideSuggest(); return; }
+    $('suggest').innerHTML = items.map(x =>
+      `<div onclick="pickSuggest(this.dataset.q)" data-q="${esc(x)}">🔍 ${esc(x)}</div>`).join('');
+    $('suggest').style.display = 'block';
+  }catch(e){ hideSuggest(); }
+}
+function pickSuggest(text){
+  // 联想项形如「中文 英文」，优先用英文部分检索
+  const m = text.match(/[A-Za-z][A-Za-z\- ]*$/);
+  $('q').value = m && /[\u4e00-\u9fff]/.test(text) ? m[0].trim() : text;
+  hideSuggest(); search();
+}
+$('q').addEventListener('input', () => {
+  clearTimeout(suggestTimer);
+  suggestTimer = setTimeout(showSuggest, 250);
+});
+$('q').addEventListener('focus', showSuggest);
+document.addEventListener('click', e => {
+  if(!e.target.closest('.search-wrap')) hideSuggest();
+});
+async function loadHot(){
+  try{
+    const d = await (await fetch('/api/suggest?q=')).json();
+    $('hot').innerHTML = '热门主题：' + (d.hot || []).map(h =>
+      `<a onclick="quick(this.dataset.q)" data-q="${esc(h.en)}" title="${esc(h.en)}">${esc(h.zh)}</a>`).join('');
+  }catch(e){ $('hot').textContent = ''; }
+}
+$('q').addEventListener('keydown', e => { if(e.key === 'Enter'){ hideSuggest(); search(); } });
+loadHistory();
+loadHot();
+renderFavs();
+</script>
+</body>
+</html>
