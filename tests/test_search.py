@@ -13,9 +13,10 @@ QUERIES = ["CRISPR delivery", "recombinant protein expression", "mRNA vaccine"]
 def main():
     ok = True
     for q in QUERIES:
-        papers, errors, counts = ls.search_all(q, max_results=10)
+        papers, errors, counts, totals = ls.search_all(q, max_results=10)
         print(f"\n=== {q} ===")
-        print(f"结果 {len(papers)} 条；失败源：{errors if errors else '无'}")
+        print(f"结果 {len(papers)} 条；各源总命中：{totals}；失败源：{errors if errors else '无'}")
+        assert totals and all(totals[k] >= counts[k] for k in totals), "总命中应>=取回条数"
         for p in papers[:3]:
             print(f"  - [{p.year}] {p.title[:80]} | {p.journal[:40]} | PMID:{p.pmid or '-'} DOI:{p.doi or '-'} | {p.source}")
         if not papers:
