@@ -322,9 +322,11 @@ async function search(){
           + esc(d.en_query) + '">一键用英文搜</a>';
       $('hint').innerHTML = hintHtml;
     } else $('hint').style.display = 'none';
-    let st = '共 ' + d.count + ' 条（已按 PMID/DOI 去重）';
-    const counts = Object.entries(d.counts || {});
-    if(counts.length) st += '　各源：' + counts.map(c => esc(c[0]) + ' ' + c[1]).join(' · ');
+    const totals = Object.entries(d.totals || {});
+    let st = totals.length
+      ? '各源总命中：' + totals.map(c => esc(c[0]) + ' ' + Number(c[1]).toLocaleString()).join(' · ')
+        + '，本次取回合并 ' + d.count + ' 条（已按 PMID/DOI 去重）'
+      : '共 ' + d.count + ' 条（已按 PMID/DOI 去重）';
     const errs = Object.entries(d.errors || {});
     if(errs.length) st += '　<span class="err">失败源：' + errs.map(e => esc(e[0])).join('、') + '（限流或暂不可用，其余源正常）</span>';
     $('status').innerHTML = st;

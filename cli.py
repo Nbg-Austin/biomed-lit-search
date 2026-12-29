@@ -53,14 +53,14 @@ def main():
 
     sources = [s.strip() for s in args.sources.split(",") if s.strip()]
     print(f"检索中：{args.query}（源：{', '.join(sources)}）...")
-    papers, errors, counts = ls.search_all(
+    papers, errors, counts, totals = ls.search_all(
         args.query, sources=sources, max_results=args.max,
         year_from=args.year_from, year_to=args.year_to,
         journal=args.journal, pub_type=args.pub_type)
     for src, err in errors.items():
         print(f"[警告] {src} 检索失败：{err}")
-    print("各源原始条数：" + "，".join(f"{k} {v}" for k, v in counts.items()))
-    print(f"共 {len(papers)} 条（已按PMID/DOI去重）\n")
+    print("各源总命中：" + " · ".join(f"{k} {v:,}" for k, v in totals.items()))
+    print(f"本次取回合并 {len(papers)} 条（已按PMID/DOI去重）\n")
 
     for i, p in enumerate(papers, 1):
         print(f"{i}. {p.title}")

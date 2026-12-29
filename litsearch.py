@@ -124,9 +124,11 @@ def search_pubmed(query, max_results=20, year_from="", year_to="", pub_type=""):
         "retmode": "json", "sort": "relevance", "tool": "biomed-lit-search", "email": EMAIL,
     })
     data = json.loads(_get(f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?{params}"))
-    ids = data.get("esearchresult", {}).get("idlist", [])
+    esearch = data.get("esearchresult", {})
+    total = int(esearch.get("count") or 0)  # 总命中（非本次取回条数）
+    ids = esearch.get("idlist", [])
     if not ids:
-        return []
+        return [], total
     time.sleep(0.4)  # 礼貌限速：无key每秒<=3次
     params2 = urllib.parse.urlencode({
         "db": "pubmed", "id": ",".join(ids), "retmode": "xml",
@@ -172,7 +174,7 @@ def search_pubmed(query, max_results=20, year_from="", year_to="", pub_type=""):
                 p.pmcid = (el.text or "").strip()
         p.pub_types = [_clean("".join(pt.itertext())) for pt in art.findall(".//PublicationTypeList/PublicationType")]
         papers.append(finalize_links(p))
-    return papers
+    return papers, total
 
 
 # ---------- Europe PMC ----------
@@ -187,6 +189,7 @@ def search_europepmc(query, max_results=20, year_from="", year_to="", pub_type="
         "resultType": "core", "email": EMAIL,
     })
     data = json.loads(_get(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?{params}"))
+    total = int(data.get("hitCount") or 0)  # 总命中
     papers = []
     for r in data.get("resultList", {}).get("result", []):
         p = Paper(source="Europe PMC")
@@ -212,7 +215,7 @@ def search_europepmc(query, max_results=20, year_from="", year_to="", pub_type="
             p.fulltext_url = free[0]["url"]
             p.is_open_access = True
         papers.append(finalize_links(p))
-    return papers
+    return papers, total
 
 
 # ---------- Crossref ----------
@@ -233,6 +236,7 @@ def search_crossref(query, max_results=20, year_from="", year_to="", pub_type=""
         params["filter"] = ",".join(filters)
     url = "https://api.crossref.org/works?" + urllib.parse.urlencode(params)
     data = json.loads(_get(url))
+    total = int((data.get("message") or {}).get("total-results") or 0)  # 总命中
     papers = []
     for r in data.get("message", {}).get("items", []):
         p = Paper(source="Crossref")
@@ -266,7 +270,7 @@ def search_crossref(query, max_results=20, year_from="", year_to="", pub_type=""
         # 过滤补充材料等非文献条目（无作者无期刊的component）
         if p.title and not (r.get("type") == "component" and not p.authors):
             papers.append(finalize_links(p))
-    return papers
+    return papers, total
 
 
 
@@ -298,6 +302,7 @@ def search_openalex(query, max_results=20, year_from="", year_to="", pub_type=""
         params["filter"] = ",".join(filters)
     url = "https://api.openalex.org/works?" + urllib.parse.urlencode(params)
     data = json.loads(_get(url))
+    total = int((data.get("meta") or {}).get("count") or 0)  # 总命中
     papers = []
     for r in data.get("results", []) or []:
         p = Paper(source="OpenAlex")
@@ -327,7 +332,7 @@ def search_openalex(query, max_results=20, year_from="", year_to="", pub_type=""
         p.url = loc.get("landing_page_url") or ""
         if p.title:
             papers.append(finalize_links(p))
-    return papers
+    return papers, total
 
 
 # ---------- bioRxiv / medRxiv 预印本（经 Europe PMC PPR 源，官方索引） ----------
@@ -340,6 +345,7 @@ def search_preprints(query, max_results=20, year_from="", year_to="", pub_type="
         "resultType": "core", "email": EMAIL,
     })
     data = json.loads(_get(f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?{params}"))
+    total = int(data.get("hitCount") or 0)  # 总命中
     papers = []
     for r in data.get("resultList", {}).get("result", []):
         p = Paper(source="bioRxiv/medRxiv")
@@ -359,7 +365,7 @@ def search_preprints(query, max_results=20, year_from="", year_to="", pub_type="
             p.is_open_access = True
         if p.title:
             papers.append(finalize_links(p))
-    return papers
+    return papers, total
 
 
 SOURCES = {"pubmed": search_pubmed, "europepmc": search_europepmc, "crossref": search_crossref,
@@ -410,26 +416,29 @@ def dedupe(papers):
 
 def search_all(query, sources=ALL_SOURCES, max_results=20,
                year_from="", year_to="", journal="", pub_type=""):
-    """多源检索。返回 (papers, errors字典, counts各源原始条数)。journal为本地过滤。"""
-    all_papers, errors, counts = [], {}, {}
+    """多源检索。返回 (papers, errors字典, counts各源取回条数, totals各源总命中)。journal为本地过滤。"""
+    all_papers, errors, counts, totals = [], {}, {}, {}
     def run(s):
         fn = SOURCES.get(s)
         if not fn:
-            return s, [], None
+            return s, [], None, None
         pt = pub_type
         if s in ("crossref", "openalex") and pub_type and "-" not in pub_type:
             pt = ""
         if s == "preprints":
             pt = ""
         try:
-            return s, fn(query, max_results=max_results, year_from=year_from, year_to=year_to, pub_type=pt), None
+            res, total = fn(query, max_results=max_results, year_from=year_from, year_to=year_to, pub_type=pt)
+            return s, res, None, total
         except Exception as e:
-            return s, [], f"{type(e).__name__}: {e}"
+            return s, [], f"{type(e).__name__}: {e}", None
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=5) as ex:
-        for s, res, err in ex.map(run, list(sources)):
+        for s, res, err, total in ex.map(run, list(sources)):
             all_papers.extend(res)
             counts[SOURCE_NAMES.get(s, s)] = len(res)
+            if total is not None:
+                totals[SOURCE_NAMES.get(s, s)] = total
             if err:
                 errors[SOURCE_NAMES.get(s, s)] = err
     papers = dedupe(all_papers)
@@ -439,7 +448,7 @@ def search_all(query, sources=ALL_SOURCES, max_results=20,
         papers = [p for p in papers
                   if any(pub_type.lower() in t.lower() for t in p.pub_types)
                   or "Crossref" in p.source or "OpenAlex" in p.source]  # 类型体系不同，不过滤掉
-    return papers, errors, counts
+    return papers, errors, counts, totals
 
 
 # ---------- 导出 ----------

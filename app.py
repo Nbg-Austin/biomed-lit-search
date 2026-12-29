@@ -158,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self._send(400, json.dumps({"error": "每源条数填数字"}, ensure_ascii=False)); return
         sources = [x for x in (req.get("sources") or list(ls.ALL_SOURCES)) if x in ls.SOURCES] or list(ls.ALL_SOURCES)
-        papers, errors, counts = ls.search_all(
+        papers, errors, counts, totals = ls.search_all(
             query, sources=sources,
             max_results=max(1, min(100, int(req.get("max") or 20))),
             year_from=str(req.get("year_from") or ""),
@@ -173,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 en_query = ""
         self._send(200, json.dumps({
-            "query": query, "count": len(papers), "errors": errors, "counts": counts,
+            "query": query, "count": len(papers), "errors": errors, "counts": counts, "totals": totals,
             "hints": ls.zh_suggestions(query), "en_query": en_query,
             "related": ls.related_queries(query),
             "papers": [ls.paper_to_dict(p) for p in papers], "export_token": export_token,
